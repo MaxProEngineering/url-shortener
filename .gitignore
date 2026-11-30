@@ -1,0 +1,32 @@
+# Каталог сборки Maven
+target/
+# Временные файлы плагина релизов Maven
+pom.xml.tag
+# Резервные файлы релизов Maven
+pom.xml.releaseBackup
+# Резервные файлы версий Maven
+pom.xml.versionsBackup
+# Файл свойств релиза Maven
+release.properties
+# Конфигурационная папка IntelliJ IDEA
+.idea/
+# Файлы модулей IntelliJ IDEA
+*.iml
+# Файлы рабочего пространства IntelliJ IDEA
+*.iws
+# Файлы проекта IntelliJ IDEA
+*.ipr
+# Выходной каталог компиляции IDE
+out/
+# Системные файлы macOS
+.DS_Store
+# Системные файлы Windows
+Thumbs.db
+# Файлы логов
+*.log
+# Локальная директория хранения данных приложения
+.url-shortener/
+# Файлы базы ссылок
+*.db
+# Файлы сохраненных UUID пользователей
+*.uuid

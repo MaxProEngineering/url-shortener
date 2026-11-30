@@ -1,0 +1,58 @@
+# Название рабочего процесса GitHub Actions
+name: Java CI
+
+# Условия запуска пайплайна
+on:
+  # Запуск при отправке изменений в основные ветки
+  push:
+    # Список отслеживаемых веток
+    branches: [ main, master ]
+  # Запуск при создании Pull Request
+  pull_request:
+    # Список целевых веток
+    branches: [ main, master ]
+
+# Описание задач сборки
+jobs:
+  # Задача сборки и тестирования
+  build:
+    # Операционная система виртуальной машины
+    runs-on: ubuntu-latest
+
+    # Последовательность шагов выполнения
+    steps:
+      # Шаг клонирования кода репозитория
+      - name: Checkout repository
+        # Использование стандартного действия checkout
+        uses: actions/checkout@v4
+
+      # Шаг установки Java Development Kit 17
+      - name: Set up JDK 17
+        # Использование действия setup-java
+        uses: actions/setup-java@v4
+        # Параметры установки JDK
+        with:
+          # Версия Java 17
+          java-version: '17'
+          # Дистрибутив Eclipse Temurin
+          distribution: 'temurin'
+          # Включение кэширования зависимостей Maven
+          cache: maven
+
+      # Шаг компиляции, запуска тестов и проверки покрытия JaCoCo
+      - name: Build, Run Tests and Check Coverage
+        # Выполнение команды Maven
+        run: mvn test
+
+      # Шаг загрузки отчета о покрытии кода в артефакты сборки
+      - name: Upload JaCoCo Coverage Report
+        # Выполнять шаг всегда, даже при ошибках
+        if: always()
+        # Использование действия загрузки артефактов
+        uses: actions/upload-artifact@v4
+        # Параметры артефакта
+        with:
+          # Имя архива с отчетом
+          name: jacoco-coverage-report
+          # Путь к сгенерированному HTML-отчету
+          path: target/site/jacoco/

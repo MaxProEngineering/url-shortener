@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Корневой элемент конфигурации проекта Maven -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Идентификатор группы проекта -->
+    <groupId>com.shortener</groupId>
+    <!-- Идентификатор артефакта проекта -->
+    <artifactId>url-shortener</artifactId>
+    <!-- Текущая версия проекта -->
+    <version>1.0.0</version>
+
+    <!-- Глобальные свойства сборки проекта -->
+    <properties>
+        <!-- Версия исходного кода Java 17 -->
+        <maven.compiler.source>17</maven.compiler.source>
+        <!-- Целевая версия байт-кода Java 17 -->
+        <maven.compiler.target>17</maven.compiler.target>
+        <!-- Кодировка исходных файлов проекта -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Версия фреймворка тестирования JUnit 5 -->
+        <junit.version>5.10.2</junit.version>
+    </properties>
+
+    <!-- Список зависимостей проекта -->
+    <dependencies>
+        <!-- Зависимость JUnit Jupiter для модульного и интеграционного тестирования -->
+        <dependency>
+            <!-- Группа библиотеки JUnit -->
+            <groupId>org.junit.jupiter</groupId>
+            <!-- Артефакт JUnit Jupiter -->
+            <artifactId>junit-jupiter</artifactId>
+            <!-- Версия JUnit из блока properties -->
+            <version>${junit.version}</version>
+            <!-- Область видимости только для тестов -->
+            <scope>test</scope>
+        </dependency>
+        <!-- Зависимость Mockito для создания заглушек (моков) в тестах -->
+        <dependency>
+            <!-- Группа библиотеки Mockito -->
+            <groupId>org.mockito</groupId>
+            <!-- Основной артефакт Mockito -->
+            <artifactId>mockito-core</artifactId>
+            <!-- Версия Mockito -->
+            <version>5.11.0</version>
+            <!-- Область видимости только для тестов -->
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- Конфигурация процесса сборки проекта -->
+    <build>
+        <!-- Подключаемые плагины сборки -->
+        <plugins>
+            <!-- Плагин для запуска тестов JUnit 5 -->
+            <plugin>
+                <!-- Группа плагина Surefire -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <!-- Артефакт плагина Surefire -->
+                <artifactId>maven-surefire-plugin</artifactId>
+                <!-- Версия плагина Surefire -->
+                <version>3.2.5</version>
+            </plugin>
+            <!-- Плагин для запуска главного класса приложения через Maven -->
+            <plugin>
+                <!-- Группа плагина Codehaus Mojo -->
+                <groupId>org.codehaus.mojo</groupId>
+                <!-- Артефакт exec-maven-plugin -->
+                <artifactId>exec-maven-plugin</artifactId>
+                <!-- Версия плагина -->
+                <version>3.2.0</version>
+                <!-- Настройки запуска -->
+                <configuration>
+                    <!-- Указание точки входа в приложение -->
+                    <mainClass>com.shortener.Main</mainClass>
+                </configuration>
+            </plugin>
+            <!-- Плагин JaCoCo для подсчета покрытия кода тестами -->
+            <plugin>
+                <!-- Группа плагина JaCoCo -->
+                <groupId>org.jacoco</groupId>
+                <!-- Артефакт jacoco-maven-plugin -->
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <!-- Версия JaCoCo -->
+                <version>0.8.12</version>
+                <!-- Этапы выполнения плагина -->
+                <executions>
+                    <!-- Подготовка агента JaCoCo перед запуском тестов -->
+                    <execution>
+                        <!-- Идентификатор шага -->
+                        <id>prepare-agent</id>
+                        <!-- Цели шага -->
+                        <goals>
+                            <!-- Запуск агента сбора метрик -->
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <!-- Формирование отчета о покрытии после тестов -->
+                    <execution>
+                        <!-- Идентификатор шага -->
+                        <id>report</id>
+                        <!-- Фаза жизненного цикла Maven -->
+                        <phase>test</phase>
+                        <!-- Цели шага -->
+                        <goals>
+                            <!-- Генерация HTML и XML отчетов -->
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <!-- Проверка минимального порога покрытия кода -->
+                    <execution>
+                        <!-- Идентификатор шага -->
+                        <id>jacoco-check</id>
+                        <!-- Фаза жизненного цикла Maven -->
+                        <phase>test</phase>
+                        <!-- Цели шага -->
+                        <goals>
+                            <!-- Выполнение проверки порога -->
+                            <goal>check</goal>
+                        </goals>
+                        <!-- Конфигурация правил проверки -->
+                        <configuration>
+                            <!-- Исключения из подсчета покрытия -->
+                            <excludes>
+                                <!-- Исключение класса точки входа Main -->
+                                <exclude>com/shortener/Main.class</exclude>
+                                <!-- Исключение системного класса открытия браузера -->
+                                <exclude>com/shortener/infra/DesktopBrowserOpener.class</exclude>
+                            </excludes>
+                            <!-- Правила проверки метрик -->
+                            <rules>
+                                <!-- Правило для всего пакета -->
+                                <rule>
+                                    <!-- Уровень проверки BUNDLE -->
+                                    <element>BUNDLE</element>
+                                    <!-- Ограничения метрик -->
+                                    <limits>
+                                        <!-- Ограничение по инструкциям байт-кода -->
+                                        <limit>
+                                            <!-- Тип счетчика -->
+                                            <counter>INSTRUCTION</counter>
+                                            <!-- Измерение доли покрытия -->
+                                            <value>COVEREDRATIO</value>
+                                            <!-- Минимальный порог 50% -->
+                                            <minimum>0.50</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
