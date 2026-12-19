@@ -153,6 +153,32 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Плагин для упаковки скомпилированного проекта в исполняемый JAR-архив -->
+            <plugin>
+                <!-- Указываем группу стандартных плагинов Apache Maven -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <!-- Указываем имя плагина сборки JAR-файлов -->
+                <artifactId>maven-jar-plugin</artifactId>
+                <!-- Фиксируем актуальную стабильную версию плагина -->
+                <version>3.4.1</version>
+                <!-- Открываем блок настроек работы плагина -->
+                <configuration>
+                    <!-- Настраиваем параметры создаваемого архива -->
+                    <archive>
+                        <!-- Настраиваем содержимое файла метаданных MANIFEST.MF внутри JAR -->
+                        <manifest>
+                            <!-- Разрешаем добавление путей к библиотекам в манифест -->
+                            <addClasspath>true</addClasspath>
+                            <!-- Указываем главный класс с методом main для запуска приложения -->
+                            <mainClass>com.shortener.Main</mainClass>
+                        <!-- Закрываем тег конфигурации манифеста -->
+                        </manifest>
+                    <!-- Закрываем тег конфигурации архива -->
+                    </archive>
+                <!-- Закрываем тег конфигурации плагина -->
+                </configuration>
+            <!-- Закрываем объявление плагина maven-jar-plugin -->
+            </plugin>
         </plugins>
     </build>
 </project>
