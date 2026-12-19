@@ -148,7 +148,7 @@ public class ConsoleApp {
                     case "6" -> wizardDelete(scanner);
                     // Запускаем пошаговый мастер смены или создания UUID по цифре 7
                     case "7" -> wizardUser(scanner);
-                    // Запускаем встроенный набор из 19 автотестов по цифре 8 или команде tests
+                    // Запускаем встроенный набор из 23 автотестов по цифре 8 или команде tests
                     case "8", "tests" -> new SelfTestRunner().runAll(out);
                     // Выводим подробную справку по цифре 9 или команде help
                     case "9", "help" -> printHelp();

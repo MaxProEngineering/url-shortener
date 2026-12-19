@@ -8,7 +8,7 @@
 3. [Внешние библиотеки и инструкции по их установке](#-3-внешние-библиотеки-и-инструкции-по-их-установке)
 4. [Инструкция: как пользоваться сервисом](#-4-инструкция-как-пользоваться-сервисом)
 5. [Поддерживаемые команды и разделы меню](#-5-поддерживаемые-команды-и-разделы-меню)
-6. [Как протестировать код и проверить качество](#-6-как-протестировать-код-и-проверить-качество)
+6. [Тестирование, контроль качества и CI/CD (GitHub Actions)](#-6-тестирование-контроль-качества-и-cicd-github-actions)
 
 --------
 
@@ -41,39 +41,49 @@
 ### Структура проекта
 
 ```text
-src/
-├── main/
-│   ├── java/com/shortener/
-│   │   ├── Main.java                                 # Точка входа (DI, файловые хранилища, уведомления, планировщик TTL)
-│   │   ├── config/
-│   │   │   └── AppConfig.java                        # Загрузка и валидация настроек из application.properties
-│   │   ├── core/
-│   │   │   ├── exception/
-│   │   │   │   └── ShortenerException.java           # Пользовательское исключение бизнес-логики
-│   │   │   ├── model/
-│   │   │   │   └── ShortLink.java                    # Потокобезопасная доменная модель (фиксированный TTL, счетчик кликов)
-│   │   │   ├── repository/
-│   │   │   │   └── LinkRepository.java               # Интерфейс хранилища коротких ссылок
-│   │   │   └── service/
-│   │   │       ├── LinkService.java                  # Бизнес-логика (создание, трекинг, права по UUID, очистка TTL)
-│   │   │       ├── NotificationListener.java         # Контракт уведомлений (последний переход, лимит исчерпан, TTL истек)
-│   │   │       └── ShortCodeGenerator.java           # Контракт алгоритма генерации коротких кодов
-│   │   ├── infra/
-│   │   │   ├── Base62CodeGenerator.java              # Генератор кодов SHA-256 + Base62 (соль UUID + URL + nanoTime)
-│   │   │   ├── DesktopBrowserOpener.java             # Открытие исходного URL в системном браузере (Desktop.browse)
-│   │   │   ├── FileLinkRepository.java               # Персистентное хранилище ссылок на диске (links.db)
-│   │   │   ├── FileUserSessionStore.java             # Сохранение и восстановление UUID пользователя (user.uuid)
-│   │   │   └── InMemoryLinkRepository.java           # Потокобезопасное хранилище в памяти (для unit-тестов)
-│   │   └── ui/
-│   │       ├── ConsoleApp.java                       # CLI: меню (0-9), мастера с повтором и отменой по 'C', справка
-│   │       └── SelfTestRunner.java                   # Встроенная команда tests (23 сценария проверки с отчетом в консоли)
-│   └── resources/
-│       └── application.properties                    # Системные настройки (домен clck.ru, TTL 24ч, лимиты 1..100, очистка 10с)
-└── test/
-    └── java/com/shortener/
-        ├── LinkServiceTest.java                      # 19 unit-тестов ядра (лимиты, 3 типа уведомлений, права, TTL 1ч/24ч)
-        ├── ConsoleAppIntegrationTest.java            # 6 интеграционных CLI-тестов (мастер 1-7, повтор ввода, отмена 'C', tests)
-        └── FilePersistenceTest.java                  # 1 тест сохранения и восстановления UUID и ссылок на диск
+url-shortener/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml                                 # Пайплайн CI/CD в GitHub Actions (сборка, тесты, релиз)
+├── .mvn/
+│   └── wrapper/
+│       └── maven-wrapper.properties                  # Конфигурация версии Maven Wrapper (3.9.6)
+├── src/
+│   ├── main/
+│   │   ├── java/com/shortener/
+│   │   │   ├── Main.java                             # Точка входа (DI, файловые хранилища, уведомления, планировщик TTL)
+│   │   │   ├── config/
+│   │   │   │   └── AppConfig.java                    # Загрузка и валидация настроек из application.properties
+│   │   │   ├── core/
+│   │   │   │   ├── exception/
+│   │   │   │   │   └── ShortenerException.java       # Пользовательское исключение бизнес-логики
+│   │   │   │   ├── model/
+│   │   │   │   │   └── ShortLink.java                # Потокобезопасная доменная модель (фиксированный TTL, счетчик кликов)
+│   │   │   │   ├── repository/
+│   │   │   │   │   └── LinkRepository.java           # Интерфейс хранилища коротких ссылок
+│   │   │   │   └── service/
+│   │   │   │       ├── LinkService.java              # Бизнес-логика (создание, трекинг, права по UUID, очистка TTL)
+│   │   │   │       ├── NotificationListener.java     # Контракт уведомлений (последний переход, лимит исчерпан, TTL истек)
+│   │   │   │       └── ShortCodeGenerator.java       # Контракт алгоритма генерации коротких кодов
+│   │   │   ├── infra/
+│   │   │   │   ├── Base62CodeGenerator.java          # Генератор кодов SHA-256 + Base62 (соль UUID + URL + nanoTime)
+│   │   │   │   ├── DesktopBrowserOpener.java         # Открытие исходного URL в системном браузере (Desktop.browse)
+│   │   │   │   ├── FileLinkRepository.java           # Персистентное хранилище ссылок на диске (links.db)
+│   │   │   │   ├── FileUserSessionStore.java         # Сохранение и восстановление UUID пользователя (user.uuid)
+│   │   │   │   └── InMemoryLinkRepository.java       # Потокобезопасное хранилище в памяти (для unit-тестов)
+│   │   │   └── ui/
+│   │   │       ├── ConsoleApp.java                   # CLI: меню (0-9), мастера с повтором и отменой по 'C', справка
+│   │   │       └── SelfTestRunner.java               # Встроенная команда tests (23 сценария проверки с отчетом в консоли)
+│   │   └── resources/
+│   │       └── application.properties                # Системные настройки (домен clck.ru, TTL 24ч, лимиты 1..100, очистка 10с)
+│   └── test/
+│       └── java/com/shortener/
+│           ├── LinkServiceTest.java                  # 19 unit-тестов ядра (лимиты, 3 типа уведомлений, права, TTL 1ч/24ч)
+│           ├── ConsoleAppIntegrationTest.java        # 6 интеграционных CLI-тестов (мастер 1-7, повтор ввода, отмена 'C', tests)
+│           └── FilePersistenceTest.java              # 1 тест сохранения и восстановления UUID и ссылок на диск
+├── mvnw                                              # Исполняемый скрипт Maven Wrapper для Linux/macOS
+├── mvnw.cmd                                          # Исполняемый скрипт Maven Wrapper для Windows
+└── pom.xml                                           # Конфигурация сборки Maven, зависимостей, JaCoCo и упаковки JAR
 ```
 
 ### Ключевые архитектурные решения
@@ -88,7 +98,7 @@ src/
 
 ### Точка входа и конфигурация
 * **`com.shortener.Main`** — точка входа в приложение. Загружает конфигурацию `AppConfig`, инициализирует файловые хранилища (`links.db`, `user.uuid`), настраивает консольный обработчик уведомлений `NotificationListener`, запускает фоновый планировщик очистки просроченных ссылок и регистрирует `ShutdownHook` для корректного сохранения данных при завершении работы.
-* **`com.shortener.config.AppConfig`** — неизменяемый `record` конфигурации приложения. Загружает параметры из `src/main/resources/application.properties` (`app.domain`, `app.ttl.hours`, `app.cleanup.interval.seconds`, `app.default.click.limit`, `app.max.click.limit`, `app.short.code.length`) с проверкой корректности значений.
+* **`com.shortener.config.AppConfig`** — неизменяемый `record` конфигурации приложения. Загружает параметры из `src/main/resources/application.properties` (`app.domain`, `app.ttl.seconds`, `app.cleanup.interval.seconds`, `app.default.click.limit`, `app.max.click.limit`, `app.code.length`) с проверкой корректности значений.
 
 ### Ядро приложения (`com.shortener.core`)
 * **`com.shortener.core.model.ShortLink`** — потокобезопасная доменная модель короткой ссылки. Хранит код, исходный URL, `UUID` владельца, время создания, фиксированное время истечения (`expiresAt`), максимальный лимит и текущий счётчик переходов. Реализует атомарную операцию `tryConsumeClick(Instant)` и обновление лимита `updateMaxClicks(int)`.
@@ -103,7 +113,7 @@ src/
   * `onLinkLimitReached(ShortLink)` — попытка перехода по ссылке с уже исчерпанным лимитом;
   * `onLinkExpired(ShortLink)` — срок жизни ссылки истёк, ссылка удалена.
 * **`com.shortener.core.service.ShortCodeGenerator`** — контракт алгоритма генерации уникального короткого кода для пары `(originalUrl, ownerId)`.
-* **`com.shortener.core.repository.LinkRepository`** — контракт хранилища ссылок (`save`, `findByCode`, `findByOwner`, `deleteByCode`, `deleteAllExpired`).
+* **`com.shortener.core.repository.LinkRepository`** — контракт хранилища ссылок (`save`, `findByCode`, `findByOwner`, `deleteByCode`, `removeExpired`).
 * **`com.shortener.core.exception.ShortenerException`** — непроверяемое бизнес-исключение с понятными сообщениями об ошибках для пользователя.
 
 ### Инфраструктурный слой (`com.shortener.infra`)
@@ -121,34 +131,35 @@ src/
 
 ## 📚 3. Внешние библиотеки и инструкции по их установке
 
-Все внешние зависимости объявлены в файле **`pom.xml`** и **загружаются автоматически** системой сборки **Apache Maven** из центрального репозитория Maven Central при первом запуске `mvn test` или `mvn compile` (ручная установка JAR-файлов не требуется).
+Все внешние зависимости объявлены в файле **`pom.xml`** и **загружаются автоматически** системой сборки **Apache Maven** из центрального репозитория Maven Central при первом запуске `./mvnw test` или `./mvnw compile` (ручная установка JAR-файлов не требуется).
 
 | Библиотека / Плагин | Версия | Назначение | Область (`scope`) |
 | :--- | :---: | :--- | :---: |
-| **`org.junit.jupiter:junit-jupiter`** (JUnit 5) | `5.11.3` | Фреймворк для написания и запуска модульных и интеграционных тестов | `test` |
-| **`org.mockito:mockito-core`** | `5.14.2` | Создание mock-объектов (имитация `DesktopBrowserOpener` и `NotificationListener` в тестах) | `test` |
-| **`org.mockito:mockito-junit-jupiter`** | `5.14.2` | Интеграция Mockito с жизненным циклом тестов JUnit 5 | `test` |
+| **`org.junit.jupiter:junit-jupiter`** (JUnit 5) | `5.10.2` | Фреймворк для написания и запуска модульных и интеграционных тестов | `test` |
+| **`org.mockito:mockito-core`** | `5.11.0` | Создание mock-объектов (имитация `DesktopBrowserOpener` и `NotificationListener` в тестах) | `test` |
 | **`org.jacoco:jacoco-maven-plugin`** | `0.8.12` | Измерение покрытия кода тестами и контроль минимального порога (`>= 50%`) | `build plugin` |
 | **`org.apache.maven.plugins:maven-surefire-plugin`** | `3.2.5` | Исполнитель тестов JUnit 5 в фазе `mvn test` | `build plugin` |
+| **`org.apache.maven.plugins:maven-jar-plugin`** | `3.4.1` | Упаковка скомпилированного приложения в исполняемый JAR-архив с указанием `Main-Class` | `build plugin` |
 
 ### Установка зависимостей вручную (при необходимости)
 Чтобы предварительно скачать все указанные библиотеки в локальный кэш Maven (`~/.m2/repository`), выполните:
 ```bash
-mvn dependency:resolve
+./mvnw dependency:resolve
 ```
+
 --------
 
 ## 🚀 4. Инструкция: как пользоваться сервисом
 
 ### Требования к окружению
 * **JDK 17** или выше
-* **Apache Maven 3.8+** (либо встроенный Maven Wrapper, если используется в IDE)
+* **Apache Maven 3.8+** (либо встроенный **Maven Wrapper** `./mvnw` / `mvnw.cmd`)
 
 ### Сборка и запуск приложения
 1. Перейдите в корневую директорию проекта `url-shortener/`.
 2. Скомпилируйте проект и запустите главный класс `com.shortener.Main`:
    ```bash
-   mvn compile exec:java -Dexec.mainClass="com.shortener.Main"
+   ./mvnw compile exec:java -Dexec.mainClass="com.shortener.Main"
    ```
    *(Либо запустите метод `Main.main()` напрямую из IntelliJ IDEA).*
 
@@ -156,7 +167,7 @@ mvn dependency:resolve
 * **Идентификация без регистрации (`UUID`):** при первом создании короткой ссылки программа автоматически сгенерирует ваш уникальный `UUID` и сохранит его в локальный файл `user.uuid`. При последующих запусках профиль восстановится автоматически.
 * **Два режима работы:**
   * **Интерактивный мастер (цифры `0`–`9`):** выберите номер пункта меню, и программа пошагово запросит необходимые данные. При ошибочном вводе (неверный URL, несуществующая/чужая ссылка, некорректный формат числа или выход за пределы лимита) мастер не выбрасывает в главное меню, а просит повторить ввод. На любом шаге можно ввести букву **`C`** (на латинице или кириллице, в любом регистре) для отмены операции и возврата в меню.
-  * **Быстрые команды:** вводите команды напрямую (например, `shorten https://example.com`, `open clck.ru/3DZHeG`, `list` - подробная информация содержится в разделе "5. Поддерживаемые команды и разделы меню" ниже).
+  * **Быстрые команды:** вводите команды напрямую (например, `shorten https://example.com`, `open clck.ru/3DZHeG`, `list` — подробная информация содержится в разделе «5. Поддерживаемые команды и разделы меню» ниже).
 * **Контроль лимита переходов и уведомления:**
   * При создании ссылки указывается обязательное целое число — лимит переходов (в допустимом диапазоне от `1` до `100`).
   * При совершении **последнего разрешённого перехода** (`clickCount == maxClicks`) выводится предупреждение о том, что после этого перехода лимит будет исчерпан.
@@ -195,23 +206,26 @@ mvn dependency:resolve
                                     user new       — создать нового пользователя (для проверки чужих прав)
                                     user <UUID>    — войти по существующему UUID (например: user 1a8365b0-...)
 ```
+
 --------
 
-## 🧪 6. Как протестировать код и проверить качество
+## 🧪 6. Тестирование, контроль качества и CI/CD (GitHub Actions)
 
-Проект покрыт автоматическими тестами на двух уровнях и оснащён инструментами контроля качества:
+Качество кода в проекте проверяется на трёх уровнях: модульные и интеграционные тесты **JUnit 5 + JaCoCo**, встроенная консольная самодиагностика и автоматический конвейер **CI/CD** в GitHub Actions.
 
-### 1. Запуск тестов через Maven (JUnit 5 + JaCoCo)
-Выполните в корневой директории проекта:
+### 1. Локальное тестирование и проверка покрытия (JUnit 5 + JaCoCo)
+Для запуска всех **26 тестов** и проверки покрытия кода (минимальный порог JaCoCo — **50%**) выполните в корне проекта:
 ```bash
-mvn test
+./mvnw test
 ```
-Эта команда запускает **26 тестов JUnit 5** и проверку покрытия кода **JaCoCo** (порог покрытия инструкций — не менее **50%**):
-* **`LinkServiceTest`** (19 unit-тестов) — проверка генерации кодов, уникальности ссылок для разных пользователей, лимитов переходов, уведомлений (`onLastClickUsed`, `onLinkLimitReached`, `onLinkExpired`), истечения TTL (1 час, 24 часа, фоновая очистка), прав доступа по `UUID` и валидации входных данных.
-* **`ConsoleAppIntegrationTest`** (6 интеграционных тестов) — проверка работы CLI, автогенерации `UUID`, пошаговых мастеров, повторного ввода при ошибках, отмены по клавише `C` и встроенного набора `SelfTestRunner`.
-* **`FilePersistenceTest`** (1 интеграционный тест) — проверка сохранения и восстановления `UUID` и базы ссылок на диск между перезапусками приложения.
+*(На Windows: `mvnw.cmd test`; при наличии системного Maven можно использовать `mvn test`).*
 
-### 2. Запуск встроенных консольных тестов в работающем приложении
+Набор тестов включает:
+* **`LinkServiceTest`** (19 unit-тестов) — генерация кодов, уникальность ссылок для разных пользователей, лимиты переходов, 3 типа уведомлений (`onLastClickUsed`, `onLinkLimitReached`, `onLinkExpired`), истечение TTL (1 час, 24 часа, фоновая очистка), права доступа по `UUID` и валидация ввода.
+* **`ConsoleAppIntegrationTest`** (6 интеграционных тестов) — работа CLI, автогенерация `UUID`, пошаговые мастера, повторный ввод при ошибках, отмена по клавише `C` и встроенный набор `SelfTestRunner`.
+* **`FilePersistenceTest`** (1 интеграционный тест) — сохранение и восстановление `UUID` и базы ссылок на диск между перезапусками.
+
+### 2. Встроенные консольные тесты в работающем приложении
 В запущенной программе выберите пункт меню **`8`** или введите команду **`tests`**:
 ```text
 [c0424e4c...]> tests
@@ -243,4 +257,86 @@ mvn test
 ✅ [ПРОЙДЕН] 22. Работа интерактивного пошагового мастера (пункты меню 1–6)
 ✅ [ПРОЙДЕН] 23. Повторный ввод URL, ссылок и чисел в мастерах при ошибках
 ======== Итог: успешно пройдено 23 из 23 тестов ========
+```
+
+### 3. Автоматический CI/CD пайплайн (`.github/workflows/ci-cd.yml`)
+
+В репозитории настроен конвейер непрерывной интеграции и доставки, который срабатывает автоматически:
+* **`push` в ветки `main` или `master`** — запускает полный цикл: сборку, тесты, проверку покрытия, сохранение артефактов и публикацию релиза.
+* **`pull_request` в ветки `main` или `master`** — запускает проверку сборки и тестов (`build-and-test`) без публикации релиза (`if: github.event_name == 'push'`).
+
+```text
+┌────────────────────────────────────────────────────────────────┐
+│  Job 1: build-and-test (Build, Test & Package)                 │
+│  1. Checkout кода (actions/checkout@v6)                        │
+│  2. Установка JDK 17 + кэш Maven (actions/setup-java@v6)       │
+│  3. Сборка, 26 тестов, проверка JaCoCo и упаковка JAR          │
+│     (./mvnw clean package)                                     │
+│  4. Загрузка артефактов на 5 дней (actions/upload-artifact@v7) │
+│     • url-shortener-jar (исполняемый .jar)                     │
+│     • jacoco-coverage-report (HTML-отчёт покрытия)             │
+└───────────────────────────────┬────────────────────────────────┘
+                                │ needs: build-and-test (только при push)
+┌───────────────────────────────▼────────────────────────────────┐
+│  Job 2: deploy (Publish GitHub Release)                        │
+│  1. Скачивание JAR-артефакта (actions/download-artifact@v8)    │
+│  2. Публикация релиза v1.0.<run_number> с прикреплённым .jar   │
+│     (softprops/action-gh-release@v3)                           │
+└────────────────────────────────────────────────────────────────┘
+```
+
+#### Использованные GitHub Actions
+
+| Action | Версия | Назначение |
+| :--- | :---: | :--- |
+| **`actions/checkout`** | `v6` | Клонирует исходный код репозитория на виртуальную машину раннера (`ubuntu-latest`). |
+| **`actions/setup-java`** | `v6` | Устанавливает **JDK 17** (Eclipse Temurin) и кэширует локальный репозиторий Maven (`~/.m2`). |
+| **`actions/upload-artifact`** | `v7` | Сохраняет собранный `.jar`-файл и HTML-отчёт JaCoCo в раздел **Artifacts** на 5 дней. |
+| **`actions/download-artifact`** | `v8` | Передаёт собранный `.jar`-артефакт из задачи `build-and-test` в задачу `deploy`. |
+| **`softprops/action-gh-release`** | `v3` | Создаёт Git-тег версии и публикует готовый релиз во вкладке **Releases**. |
+
+### 4. Инструкция: запуск сборки и CI/CD на новой чистой машине
+
+Благодаря встроенному **Maven Wrapper (`./mvnw`)** на чистой машине **не требуется заранее устанавливать Apache Maven** — достаточно **Git** и **JDK 17+**.
+
+#### Вариант А. Локальный запуск шагов пайплайна (`run`) на чистой машине
+1. Клонируйте репозиторий и перейдите в папку проекта:
+   ```bash
+   git clone https://github.com/<ваш-логин>/url-shortener.git
+   cd url-shortener
+   ```
+2. Выдайте права на запуск скрипта Maven Wrapper (для Linux / macOS; на Windows используется `mvnw.cmd`):
+   ```bash
+   chmod +x ./mvnw
+   ```
+3. Выполните полную сборку, прогон тестов, проверку покрытия JaCoCo и упаковку JAR (команда из шага `run` в `ci-cd.yml`):
+   ```bash
+   ./mvnw clean package
+   ```
+   При первом запуске `./mvnw` автоматически скачает дистрибутив **Apache Maven 3.9.6** и зависимости проекта, после чего соберёт исполняемый архив `target/url-shortener-1.0.0.jar`.
+4. Запустите собранное приложение из готового JAR-артефакта:
+   ```bash
+   java -jar target/url-shortener-1.0.0.jar
+   ```
+
+#### Вариант Б. Запуск облачного CI/CD пайплайна на GitHub с чистого репозитория
+1. Создайте пустой репозиторий на GitHub и привяжите его к проекту:
+   ```bash
+   git init
+   git branch -M main
+   git remote add origin https://github.com/<ваш-логин>/url-shortener.git
+   ```
+2. Зафиксируйте права на выполнение `mvnw` и отправьте код в репозиторий:
+   ```bash
+   git add .
+   git update-index --chmod=+x mvnw
+   git commit -m "Initial commit with CI/CD pipeline"
+   git push -u origin main
+   ```
+3. Во вкладке **Actions** убедитесь, что задачи **Build, Test & Package** и **Publish GitHub Release** завершились со статусом **Success**, скачайте артефакты из блока **Artifacts** и проверьте опубликованный релиз во вкладке **Releases**.
+
+#### Вариант В. Локальная эмуляция GitHub Actions workflow на чистой машине (через `act`)
+При наличии установленного **Docker** и утилиты **[nektos/act](https://github.com/nektos/act)** можно выполнить сам файл `.github/workflows/ci-cd.yml` локально до отправки на GitHub:
+```bash
+act push -j build-and-test
 ```
