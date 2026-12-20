@@ -334,9 +334,3 @@ url-shortener/
    git push -u origin main
    ```
 3. Во вкладке **Actions** убедитесь, что задачи **Build, Test & Package** и **Publish GitHub Release** завершились со статусом **Success**, скачайте артефакты из блока **Artifacts** и проверьте опубликованный релиз во вкладке **Releases**.
-
-#### Вариант В. Локальная эмуляция GitHub Actions workflow на чистой машине (через `act`)
-При наличии установленного **Docker** и утилиты **[nektos/act](https://github.com/nektos/act)** можно выполнить сам файл `.github/workflows/ci-cd.yml` локально до отправки на GitHub:
-```bash
-act push -j build-and-test
-```
