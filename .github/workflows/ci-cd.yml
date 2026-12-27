@@ -16,6 +16,15 @@ on:
 permissions:
   # Разрешаем запись в содержимое репозитория для создания тегов и публикации релизов
   contents: write
+  # Разрешаем публикацию и обновление Docker-образов в GitHub Container Registry (GHCR)
+  packages: write
+
+# Определяем глобальные переменные окружения для всего пайплайна
+env:
+  # Указываем адрес реестра контейнеров GitHub Container Registry
+  REGISTRY: ghcr.io
+  # Указываем имя образа, совпадающее с полным именем репозитория (<owner>/<repo>)
+  IMAGE_NAME: ${{ github.repository }}
 
 # Описываем список задач (jobs), из которых состоит пайплайн
 jobs:
@@ -30,12 +39,12 @@ jobs:
     steps:
       # Задаем название шага скачивания исходного кода репозитория
       - name: Checkout repository
-        # Подключаем актуальную версию действия клонирования кода (работает на Node.js 24)
+        # Подключаем актуальную версию действия клонирования кода
         uses: actions/checkout@v6
 
       # Задаем название шага установки Java 17 и настройки кэширования зависимостей
       - name: Set up JDK 17 (with Maven cache)
-        # Подключаем актуальную версию действия настройки Java (работает на Node.js 24)
+        # Подключаем актуальную версию действия настройки Java
         uses: actions/setup-java@v6
         # Передаем входные параметры для действия setup-java
         with:
@@ -64,7 +73,7 @@ jobs:
 
       # Задаем название шага сохранения скомпилированного JAR-файла как артефакта сборки
       - name: Upload Application JAR Artifact
-        # Подключаем актуальную версию действия загрузки артефактов (работает на Node.js 24)
+        # Подключаем актуальную версию действия загрузки артефактов
         uses: actions/upload-artifact@v7
         # Передаем параметры загружаемого артефакта
         with:
@@ -79,7 +88,7 @@ jobs:
       - name: Upload JaCoCo Coverage Report
         # Указываем условие запуска шага всегда, даже если тесты или проверка порога упали
         if: always()
-        # Подключаем актуальную версию действия загрузки артефактов (работает на Node.js 24)
+        # Подключаем актуальную версию действия загрузки артефактов
         uses: actions/upload-artifact@v7
         # Передаем параметры загружаемого отчета
         with:
@@ -90,7 +99,7 @@ jobs:
           # Ограничиваем срок хранения отчета 5 днями
           retention-days: 5
 
-  # Объявляем вторую задачу для автоматической публикации релиза (деплоя)
+  # Объявляем вторую задачу для автоматической публикации релиза (деплоя JAR)
   deploy:
     # Задаем понятное название задачи деплоя в интерфейсе GitHub Actions
     name: Publish GitHub Release
@@ -105,7 +114,7 @@ jobs:
     steps:
       # Задаем название шага скачивания JAR-артефакта, собранного на предыдущем этапе
       - name: Download Application JAR Artifact
-        # Подключаем актуальную версию действия скачивания артефактов (работает на Node.js 24)
+        # Подключаем актуальную версию действия скачивания артефактов
         uses: actions/download-artifact@v8
         # Передаем параметры скачивания артефакта
         with:
@@ -116,7 +125,7 @@ jobs:
 
       # Задаем название шага создания нового релиза во вкладке Releases репозитория
       - name: Publish Release to GitHub
-        # Подключаем актуальную версию действия публикации релизов (работает на Node.js 24)
+        # Подключаем актуальную версию действия публикации релизов
         uses: softprops/action-gh-release@v3
         # Передаем параметры создаваемого релиза
         with:
@@ -126,3 +135,114 @@ jobs:
           name: Release v1.0.${{ github.run_number }}
           # Прикрепляем готовый JAR-файл из папки dist к странице релиза
           files: dist/*.jar
+
+  # Объявляем третью задачу для многоэтапной сборки, проверки и публикации Docker-образа в GHCR
+  publish-docker:
+    # Задаем понятное название задачи сборки и публикации контейнера
+    name: Build, Test & Push Docker Image to GHCR
+    # Задаем строгую зависимость: образ собирается только после успешных тестов в build-and-test
+    needs: build-and-test
+    # Ограничиваем публикацию образа только событиями push в основные ветки
+    if: github.event_name == 'push'
+    # Выбираем виртуальную машину Ubuntu для выполнения сборки Docker
+    runs-on: ubuntu-latest
+
+    # Определяем последовательный список шагов внутри задачи publish-docker
+    steps:
+      # Задаем название шага скачивания исходного кода и Dockerfile из репозитория
+      - name: Checkout repository
+        # Подключаем действие клонирования кода
+        uses: actions/checkout@v6
+
+      # Задаем название шага инициализации расширенного сборщика Docker Buildx
+      - name: Set up Docker Buildx
+        # Подключаем официальное действие настройки Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Задаем название шага предварительной локальной сборки Docker-образа для smoke-тестирования
+      - name: Build Docker Image for Smoke Test
+        # Подключаем официальное действие сборки Docker-образов
+        uses: docker/build-push-action@v6
+        # Передаем параметры локальной сборки без публикации в реестр
+        with:
+          # Указываем корень репозитория как контекст сборки
+          context: .
+          # Указываем путь к многоэтапному Dockerfile
+          file: ./Dockerfile
+          # Загружаем собранный образ в локальный демон Docker раннера для проверки
+          load: true
+          # Отключаем отправку в реестр до завершения smoke-теста
+          push: false
+          # Присваиваем временный локальный тег для запуска тестов
+          tags: url-shortener:smoke-test
+          # Подключаем чтение кэша слоёв Docker из GitHub Actions Cache
+          cache-from: type=gha
+          # Сохраняем обновлённый кэш слоёв Docker в GitHub Actions Cache
+          cache-to: type=gha,mode=max
+
+      # Задаем название шага автоматического smoke-теста структуры и работы приложения в контейнере
+      - name: Run Container Smoke Test (Structure & 23 Self-Tests)
+        # Запускаем консольные проверки внутри собранного контейнера
+        run: |
+          # Проверяем, что в runtime-образе отсутствуют Maven и исходный код (только app.jar)
+          docker run --rm --entrypoint sh url-shortener:smoke-test -c '
+            test -f /app/app.jar &&
+            test ! -d /build &&
+            test ! -d /app/src &&
+            ! command -v mvn >/dev/null 2>&1
+          '
+          # Запускаем приложение в контейнере, прогоняем 23 встроенных теста (пункт 8) и выходим (пункт 0)
+          OUTPUT=$(printf "8\n0\n" | docker run -i --rm url-shortener:smoke-test)
+          # Выводим лог работы приложения в контейнере в консоль GitHub Actions
+          echo "$OUTPUT"
+          # Проверяем, что все 23 теста прошли успешно и не возникло предупреждений сохранения на диск
+          echo "$OUTPUT" | grep -q "успешно пройдено 23 из 23 тестов"
+          ! echo "$OUTPUT" | grep -q "\[Предупреждение\]"
+
+      # Задаем название шага авторизации в реестре GitHub Container Registry
+      - name: Log in to GitHub Container Registry (GHCR)
+        # Подключаем официальное действие входа в контейнерный реестр
+        uses: docker/login-action@v3
+        # Передаем параметры авторизации в GHCR
+        with:
+          # Указываем целевой реестр ghcr.io
+          registry: ${{ env.REGISTRY }}
+          # Указываем имя пользователя GitHub, запустившего пайплайн
+          username: ${{ github.actor }}
+          # Используем встроенный временный токен GITHUB_TOKEN с правами packages: write
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Задаем название шага автоматической генерации тегов и OCI-меток для Docker-образа
+      - name: Extract Docker metadata (tags & labels)
+        # Присваиваем идентификатор шага для передачи тегов в следующий шаг
+        id: meta
+        # Подключаем официальное действие генерации метаданных Docker
+        uses: docker/metadata-action@v5
+        # Передаем правила формирования имени образа и тегов
+        with:
+          # Задаем полное имя образа в реестре GHCR
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Настраиваем список генерируемых тегов версии образа
+          tags: |
+            type=raw,value=v1.0.${{ github.run_number }}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # Задаем название объединённого шага тегирования и отправки проверенного образа в GHCR
+      - name: Tag and Push Docker Image to GHCR
+        # Подключаем официальное действие сборки и публикации Docker-образов
+        uses: docker/build-push-action@v6
+        # Передаем параметры публикации (образ мгновенно соберётся из кэша Buildx)
+        with:
+          # Указываем корень репозитория как контекст сборки
+          context: .
+          # Указываем путь к многоэтапному Dockerfile
+          file: ./Dockerfile
+          # Включаем автоматическую отправку (push) проверенного образа в GHCR
+          push: true
+          # Передаем сгенерированные теги из шага meta
+          tags: ${{ steps.meta.outputs.tags }}
+          # Передаем сгенерированные OCI-метки из шага meta
+          labels: ${{ steps.meta.outputs.labels }}
+          # Используем кэш слоёв из предыдущего шага сборки
+          cache-from: type=gha
