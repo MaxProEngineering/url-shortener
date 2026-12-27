@@ -54,7 +54,6 @@ jobs:
           distribution: 'temurin'
           # Включаем автоматическое кэширование локального репозитория Maven (~/.m2)
           cache: maven
-
       # Задаем название шага компиляции, прогона тестов и сборки JAR-артефакта
       - name: Build, Test and Package JAR
         # Открываем многострочный блок выполнения консольных команд в оболочке bash
@@ -135,7 +134,6 @@ jobs:
           name: Release v1.0.${{ github.run_number }}
           # Прикрепляем готовый JAR-файл из папки dist к странице релиза
           files: dist/*.jar
-
   # Объявляем третью задачу для многоэтапной сборки, проверки и публикации Docker-образа в GHCR
   publish-docker:
     # Задаем понятное название задачи сборки и публикации контейнера
@@ -153,6 +151,11 @@ jobs:
       - name: Checkout repository
         # Подключаем действие клонирования кода
         uses: actions/checkout@v6
+
+      # Задаем название шага настройки эмулятора QEMU для мультиархитектурной сборки (amd64 + arm64)
+      - name: Set up QEMU
+        # Подключаем официальное действие установки QEMU
+        uses: docker/setup-qemu-action@v3
 
       # Задаем название шага инициализации расширенного сборщика Docker Buildx
       - name: Set up Docker Buildx
@@ -179,7 +182,6 @@ jobs:
           cache-from: type=gha
           # Сохраняем обновлённый кэш слоёв Docker в GitHub Actions Cache
           cache-to: type=gha,mode=max
-
       # Задаем название шага автоматического smoke-теста структуры и работы приложения в контейнере
       - name: Run Container Smoke Test (Structure & 23 Self-Tests)
         # Запускаем консольные проверки внутри собранного контейнера
@@ -228,16 +230,18 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # Задаем название объединённого шага тегирования и отправки проверенного образа в GHCR
+      # Задаем название объединённого шага тегирования и отправки мультиархитектурного образа в GHCR
       - name: Tag and Push Docker Image to GHCR
         # Подключаем официальное действие сборки и публикации Docker-образов
         uses: docker/build-push-action@v6
-        # Передаем параметры публикации (образ мгновенно соберётся из кэша Buildx)
+        # Передаем параметры публикации под обе популярные архитектуры (x86_64 и Apple Silicon ARM64)
         with:
           # Указываем корень репозитория как контекст сборки
           context: .
           # Указываем путь к многоэтапному Dockerfile
           file: ./Dockerfile
+          # Собираем мультиархитектурный манифест для стандартных ПК/серверов (amd64) и Mac Apple Silicon (arm64)
+          platforms: linux/amd64,linux/arm64
           # Включаем автоматическую отправку (push) проверенного образа в GHCR
           push: true
           # Передаем сгенерированные теги из шага meta
